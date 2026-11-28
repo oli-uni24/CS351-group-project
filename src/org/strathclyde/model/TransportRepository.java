@@ -11,46 +11,53 @@ import java.util.concurrent.atomic.AtomicInteger;
 //The map is keyed by transport id and keeps transports in a stable id order.
 public class TransportRepository {
 
-    //has the UML design been updated to reflect the below changes?
-    private final ConcurrentSkipListMap<String,Transport> transports = new ConcurrentSkipListMap<>();
+    private final ConcurrentSkipListMap<String, Transport> transports = new ConcurrentSkipListMap<>();
+    private int nextNumber = 1;
 
-    //Used by createTransport to hand out ids. For example, T1, T2, T3, etc.
-    private final AtomicInteger nextNumber = new AtomicInteger(1);  //AtomicInteger does uses something called CAS instructions. Would it be better to use int with synchronisation? Im unsure if Warren will give us teh mark using AtomicInteger
+    private synchronized int getNextNumber() {
+        return nextNumber++;
+    }
 
     //Add existing transport, Ids must be unique. putIfAbsent checks and adds in one step so
     //two threads adding the same id at the same moment cannot both succeed
     public void addTransport(Transport transport) {
-        if (transport == null){
+        if (transport == null) {
             throw new IllegalArgumentException("Transport is required");
         }
-        if (transports.putIfAbsent(transport.getId(), transport) != null){
+        if (transports.putIfAbsent(transport.getId(), transport) != null) {
             throw new IllegalArgumentException("Transport " + transport.getId() + " already exists");
         }
+        transports.put(transport.getId(), transport);
     }
 
     //creates new empty transport with a unique generated id and stores it
     public Transport createTransport(int maxCapacity, LocalDateTime scheduledDeparture) {
-        while (true){
-            String id = "T" + nextNumber.getAndIncrement();
-            Transport transport = new Transport(id, maxCapacity, 0, scheduledDeparture); //refactor to avoid creating an object every loop?
+        String id = "T" + getNextNumber();
 
-            //if this id is already used then it will try the next
-            if ( transports.putIfAbsent(id, transport) == null){
-                return transport;
-            }
+        //skip ids already used, e.g. transports loaded from the save file
+        while (transports.containsKey(id)) {
+            id = "T" + nextNumber++;
         }
+
+        //the id is now known to be free, so create the transport once
+        //a new transport starts with 0 cargo.
+        //Then store it in map for other threads to find using id.
+        //finally, give the new transport back to the caller
+        Transport transport = new Transport(id, maxCapacity, 0, scheduledDeparture);
+        transports.put(id, transport);
+        return transport;
     }
 
     //Returns the transport with this id or null
     public Transport findById(String id) {
-        if (id == null){
+        if (id == null) {
             return null;
         }
-        return  transports.get(id);
+        return transports.get(id);
     }
 
     //Returns a list of all transports
-    public List<Transport> getAllTransports(){
+    public List<Transport> getAllTransports() {
         return new ArrayList<>(transports.values());
     }
 }

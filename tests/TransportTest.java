@@ -1,5 +1,5 @@
-import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.RepeatedTest;
 import org.strathclyde.model.Transport;
 import org.strathclyde.model.TransportRepository;
 import org.strathclyde.model.TransportState;
