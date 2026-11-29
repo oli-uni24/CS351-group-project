@@ -40,7 +40,7 @@ public class DockingBayController {
 
                 if (bay1 == null || bay2 == null) {
                     throw new IllegalArgumentException(
-                            "Both transports must be docked to exchange."
+                            "Both transports must already have an assigned docking bay to be able to exchange."
                     );
                 }
 
