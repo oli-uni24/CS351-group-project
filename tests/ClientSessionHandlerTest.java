@@ -6,10 +6,13 @@ import org.strathclyde.controller.CargoManagementController;
 import org.strathclyde.controller.DockingBayController;
 import org.strathclyde.controller.PortController;
 import org.strathclyde.controller.TransportController;
+import org.strathclyde.model.Transport;
 import org.strathclyde.model.TransportRepository;
+import org.strathclyde.model.TransportState;
 import org.strathclyde.server.ClientRegistry;
 import org.strathclyde.server.ClientSessionHandler;
 import org.strathclyde.server.NotificationService;
+import org.strathclyde.service.DepartureScheduler;
 import org.strathclyde.service.EventLog;
 
 import java.io.BufferedReader;
@@ -19,6 +22,7 @@ import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.sql.Array;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +38,7 @@ public class ClientSessionHandlerTest {
     private DockingBayController bayController;
     private TransportController transportController;
     private CargoManagementController cargoController;
+    private TransportRepository repository;
 
     private ServerSocket serverSocket;
     private ExecutorService pool;
@@ -72,7 +77,7 @@ public class ClientSessionHandlerTest {
     void setUp() throws IOException {
         eventLog = new EventLog();
         registry = new ClientRegistry();
-        TransportRepository repository = new TransportRepository();
+        repository = new TransportRepository();
         portController = new PortController(eventLog, repository);
         bayController = new DockingBayController(eventLog, portController);
         transportController = new TransportController(eventLog, repository, portController);
@@ -287,5 +292,31 @@ public class ClientSessionHandlerTest {
             ids.add(c.getId());
         }
         assertEquals(n, ids.size()); //every terminal got its own id
+    }
+
+    //Test ID: 16
+    @Test
+    void backgroundDepartureNotifiesConnectedTerminals() throws Exception {
+        // a terminal is connected and a READY transport is already due to depart
+        eventLog.addListener(new NotificationService(registry));
+        Session a = connectedAs("client");
+
+        Transport t= new Transport("T9", 100, 0, LocalDateTime.now().minusMinutes(1), TransportState.READY);
+        repository.addTransport(t);
+
+        DepartureScheduler scheduler = new DepartureScheduler(repository, eventLog);
+
+        try{
+            // background thread departs transport, terminal sends nothing
+            scheduler.start();
+            String line = a.in.readLine(); //fails with timeout if there is no notification
+
+            assertNotNull(line);
+            assertTrue(line.startsWith("NOTIF EVENT"));
+            assertTrue(line.contains("TRANSPORT_DEPARTURE"));
+            assertEquals(TransportState.DEPARTED, t.getState());
+        } finally {
+            scheduler.stop();
+        }
     }
 }
