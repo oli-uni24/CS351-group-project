@@ -43,13 +43,13 @@ public class DockingBay {
     }
 
     // Assigns transport to this docking bay.
-    public void assignBay(Transport t) {
+    public void assignBay(Transport transport) {
 
-        if (t == null) {
+        if (transport == null) {
             throw new IllegalArgumentException("Transport is required");
         }
         // always lock the transport first
-        synchronized (t) {
+        synchronized (transport) {
 
             // then lock the bay
             synchronized (this) {
@@ -58,29 +58,29 @@ public class DockingBay {
                             "Bay " + id + " is not available");
                 }
 
-                if (t.getState() != TransportState.WAITING) {
+                if (transport.getState() != TransportState.WAITING) {
                     throw new IllegalArgumentException(
-                            "Transport " + t.getId() + " is not waiting");
+                            "Transport " + transport.getId() + " is not waiting");
                 }
 
-                if (t.getDockingBay() != null) {
+                if (transport.getDockingBay() != null) {
                     throw new IllegalArgumentException(
-                            "Transport " + t.getId() + " already has a bay");
+                            "Transport " + transport.getId() + " already has a bay");
                 }
 
-                allocatedTransport = t;
+                allocatedTransport = transport;
                 state = BayState.OCCUPIED;
 
-                t.setDockingBay(this);
-                t.setState(TransportState.DOCKED);
+                transport.setDockingBay(this);
+                transport.setState(TransportState.DOCKED);
             }
         }
     }
 
-    public void releaseBay(Transport transport) {
+    public boolean releaseBay(Transport transport) {
 
         if (transport == null) {
-            return;
+            return false;
         }
 
         synchronized (transport) {
@@ -88,7 +88,7 @@ public class DockingBay {
 
                 // Check that this bay is assigned to this transport
                 if (allocatedTransport != transport) {
-                    return;
+                    return false;
                 }
 
                 allocatedTransport = null;
@@ -101,6 +101,7 @@ public class DockingBay {
                 transport.setDockingBay(null);
             }
         }
+        return true;
     }
 
 
