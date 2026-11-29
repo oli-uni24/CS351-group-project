@@ -1,6 +1,7 @@
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.strathclyde.client.Client;
 import org.strathclyde.controller.CargoManagementController;
 import org.strathclyde.controller.DockingBayController;
 import org.strathclyde.controller.PortController;
@@ -19,7 +20,9 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.sql.Array;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -102,7 +105,7 @@ public class ClientSessionHandlerTest {
 
     private Session connectedAs(String role) throws IOException{
         Session session = openSession();
-        assertEquals("OK connected", session.send("CONNECTED " + role));
+        assertEquals("OK connected", session.send("CONNECT " + role));
         return session;
     }
 
@@ -170,9 +173,9 @@ public class ClientSessionHandlerTest {
     @Test
     void clientCannotUseAdminCommands() throws Exception{
         Session s = connectedAs("client");
-        assertTrue(s.send("ADD_TRANSPORT 100 2030-01-01T110:00").startsWith("ERROR your role is not allowed"));
+        assertTrue(s.send("ADD_TRANSPORT 100 2030-01-01T10:00").startsWith("ERROR your role is not allowed"));
         assertTrue(s.send("CLOSE_BAY B1").startsWith("ERROR your role is not allowed"));
-        assertTrue(s.send("VIEW_CONNECTED_CLIENT").startsWith("ERROR your role is not allowed"));
+        assertTrue(s.send("VIEW_CONNECTED_CLIENTS").startsWith("ERROR your role is not allowed"));
     }
 
     @Test
@@ -186,7 +189,7 @@ public class ClientSessionHandlerTest {
         Session admin = connectedAs("admin");
         connectedAs("client");
 
-        assertEquals("OK", admin.send("VIEW_CONNECTED_CLIENT"));
+        assertEquals("OK", admin.send("VIEW_CONNECTED_CLIENTS"));
         assertEquals(2, admin.readUntilEnd().size());
     }
 
@@ -197,6 +200,7 @@ public class ClientSessionHandlerTest {
 
         assertEquals("OK bye", s.send("QUIT"));
         assertNull(s.in.readLine()); //server closed connection
+        waitForClientCount(0); //and removed client
     }
 
     @Test
@@ -249,31 +253,39 @@ public class ClientSessionHandlerTest {
         assertTrue(a.in.readLine().startsWith("NOTIF EVENT"));
     }
 
-//    @Test
-//    void manyTerminalsConnectingAtOnceAllRegister() throws Exception {
-//        int n = 10;
-//        List<Session> all = new ArrayList<>();
-//        for (int i = 0; i < n; i++){
-//            all.add(openSession());
-//        }
-//
-//        ExecutorService threads = Executors.newFixedThreadPool(n);
-//        final CountDownLatch start = new CountDownLatch(1);
-//        List<Future<String>> replies = new ArrayList<>();
-//        for (final Session s : all){
-//            replies.add(threads.submit(new Callable<String>() {
-//                @Override
-//                public String call() throws Exception {
-//                    start.await();
-//                    return s.send("CONNECT CLIENT");
-//                }
-//            }));
-//        }
-//        start.countDown();
-//
-//        for(Future<String> reply : replies){
-//            //assertEquals("OK connected", reply.get(5, TimeUnits.SECONDS));
-//        }
-//
-//    }
+    @Test
+    void manyTerminalsConnectingAtOnceAllRegister() throws Exception {
+        int n = 10;
+        List<Session> all = new ArrayList<>();
+        for (int i = 0; i < n; i++){
+            all.add(openSession());
+        }
+
+        ExecutorService threads = Executors.newFixedThreadPool(n);
+        final CountDownLatch start = new CountDownLatch(1);
+        List<Future<String>> replies = new ArrayList<>();
+        for (final Session s : all){
+            replies.add(threads.submit(new Callable<String>() {
+                @Override
+                public String call() throws Exception {
+                    start.await();
+                    return s.send("CONNECT CLIENT");
+                }
+            }));
+        }
+        start.countDown();
+
+        for(Future<String> reply : replies){
+            assertEquals("OK connected", reply.get(5, TimeUnit.SECONDS));
+        }
+        threads.shutdownNow();
+
+        assertEquals(n, registry.listClients().size());
+
+        Set<Integer> ids = new HashSet<>();
+        for(Client c : registry.listClients()){
+            ids.add(c.getId());
+        }
+        assertEquals(n, ids.size()); //every terminal got its own id
+    }
 }
