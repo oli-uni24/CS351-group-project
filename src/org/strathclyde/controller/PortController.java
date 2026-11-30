@@ -6,7 +6,6 @@ import org.strathclyde.model.Transport;
 import org.strathclyde.common.ServerResponse;
 import org.strathclyde.service.EventLog;
 import org.strathclyde.model.TransportRepository;
-import org.strathclyde.service.PersistenceManager;
 
 import java.util.ArrayList;
 import java.util.List;

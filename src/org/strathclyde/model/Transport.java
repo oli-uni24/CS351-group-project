@@ -38,7 +38,7 @@ public class Transport {
 
     // used only by persistenceManager to restore a saved transport in its saved state
     // skips the normal transition check, because a loaded transport didnt just change state
-    public Transport(String id, int maxCapacity, int currentCargo, LocalDateTime scheduledDeparture, TransportState savedState){
+    public Transport(String id, int maxCapacity, int currentCargo, LocalDateTime scheduledDeparture, TransportState savedState) {
         this(id, maxCapacity, currentCargo, scheduledDeparture); //runs existing validation
         this.state = savedState;
     }

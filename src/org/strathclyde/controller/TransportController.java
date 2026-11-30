@@ -1,8 +1,11 @@
 package org.strathclyde.controller;
 
-import org.strathclyde.model.*;
-import org.strathclyde.service.EventLog;
 import org.strathclyde.common.ServerResponse;
+import org.strathclyde.model.DockingBay;
+import org.strathclyde.model.MaintenanceTeam;
+import org.strathclyde.model.Transport;
+import org.strathclyde.model.TransportRepository;
+import org.strathclyde.service.EventLog;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
@@ -72,9 +75,6 @@ public class TransportController {
         //This will allow us to be able to build the response after releasing the lock
         DockingBay bay;
         MaintenanceTeam team;
-        String state;
-        int cargo;
-        LocalDateTime departure;
 
         //Synched so transport on another thread cant change
         //This helps prevent the response from containing a mixture
@@ -82,9 +82,6 @@ public class TransportController {
         synchronized (transport) {
             bay = transport.getDockingBay();
             team = transport.getMaintenanceTeam();
-            state = transport.getState().toString();
-            cargo = transport.getCurrentCargo();
-            departure = transport.getScheduledDeparture();
         }
 
         // Display "none" if the transport has no allocated bay or team.

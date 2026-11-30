@@ -294,7 +294,7 @@ public class ClientSessionHandlerTest {
         assertEquals(n, ids.size()); //every terminal got its own id
     }
 
-    //Test ID: 16
+    //Test ID 16
     @Test
     void backgroundDepartureNotifiesConnectedTerminals() throws Exception {
         // a terminal is connected and a READY transport is already due to depart
