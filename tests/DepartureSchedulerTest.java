@@ -122,7 +122,9 @@ class DepartureSchedulerTest {
         CountDownLatch countDownLatch2 = new CountDownLatch(1);
         List<Future<Object>> futures = new ArrayList<>();
         List<Future<Object>> futures2 = new ArrayList<>();
+        LocalDateTime localDateTime;
 
+        localDateTime = LocalDateTime.now();
         futures.add(executor.submit(() -> {
             countDownLatch.await();
             countDownLatch2.countDown();
@@ -157,7 +159,7 @@ class DepartureSchedulerTest {
         assertNull(transport.getDockingBay());
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
         assertTrue(eventLog.getEvents().stream().anyMatch(e ->
-                e.contains("TRANSPORT_DEPARTURE") && e.contains("T1") && e.contains("B1") && e.contains(LocalDateTime.now().format(formatter))));
+                e.contains("TRANSPORT_DEPARTURE") && e.contains("T1") && e.contains("B1") && e.contains(localDateTime.format(formatter))));
 
         executor.shutdown();
     }
