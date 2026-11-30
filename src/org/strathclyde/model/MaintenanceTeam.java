@@ -7,10 +7,10 @@ public class MaintenanceTeam {
     private TeamState teamState;
     private Transport transport;
 
-    public MaintenanceTeam(String id){
+    public MaintenanceTeam(String id) {
 
         // Check that an ID has been provided and that it isn't empty.
-        if (id == null || id.isBlank()){
+        if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("Maintenance team id is required");
         }
 
@@ -70,17 +70,17 @@ public class MaintenanceTeam {
         }
     }
 
-        // Completes the maintenance work and releases the maintenance team.
-        // The Synchronized method prevents multiple threads from completing the same maintenance task simultaneously.
-        public synchronized void completeMaintenance() {
+    // Completes the maintenance work and releases the maintenance team.
+    // The Synchronized method prevents multiple threads from completing the same maintenance task simultaneously.
+    public synchronized void completeMaintenance() {
 
-            // Check that the team is currently BUSY and has a transport assigned to it.
-            // Maintenance cannot be completed if the team isn't working on a transport.
-            if (teamState != TeamState.BUSY || transport == null) {
-                throw new IllegalArgumentException("Team " + id + " is not assigned to a transport");
-            }
+        // Check that the team is currently BUSY and has a transport assigned to it.
+        // Maintenance cannot be completed if the team isn't working on a transport.
+        if (teamState != TeamState.BUSY || transport == null) {
+            throw new IllegalArgumentException("Team " + id + " is not assigned to a transport");
+        }
 
-            synchronized (transport) {
+        synchronized (transport) {
 
             // Check that the assigned transport is actually in the SERVICING state.
             if (transport.getState() != TransportState.SERVICING) {
@@ -106,7 +106,7 @@ public class MaintenanceTeam {
     }
 
     //used only by persistence manager to restore a saved assignment
-    public synchronized void restoreTransport(Transport transport){
+    public synchronized void restoreTransport(Transport transport) {
         this.transport = transport;
         this.teamState = TeamState.BUSY;
         transport.setMaintenanceTeam(this);

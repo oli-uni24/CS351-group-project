@@ -1,17 +1,19 @@
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.strathclyde.model.*;
 import org.strathclyde.service.DepartureScheduler;
 import org.strathclyde.service.EventLog;
 
 import java.time.LocalDateTime;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class DepartureSchedulerTest {
 
-    // Test ID 4
     @Test
     void dueReadyTransportDepartsAndItsBayIsReleased() throws InterruptedException {
         TransportRepository repository = new TransportRepository();
@@ -47,7 +49,6 @@ class DepartureSchedulerTest {
         }
     }
 
-    // Test ID 5
     @Test
     void dueReadyTransportWithoutBayStillDeparts() throws InterruptedException {
         TransportRepository repository = new TransportRepository();
@@ -78,7 +79,6 @@ class DepartureSchedulerTest {
         }
     }
 
-    // Test ID 6
     @Test
     void futureDepartureIsNotProcessedImmediately() throws InterruptedException {
         TransportRepository repository = new TransportRepository();
@@ -100,5 +100,68 @@ class DepartureSchedulerTest {
             scheduler.stop();
         }
     }
+
+
+    //Test ID 22
+    @RepeatedTest(50)
+    void whenCheckDeparturesIsTriggered_thenTransportsStateCannotBeUpdatedDuringDeparture() throws ExecutionException, InterruptedException, TimeoutException {
+
+        DockingBay dockingBay = new DockingBay("B1");
+
+        TransportRepository transportRepository = new TransportRepository();
+        Transport transport = new Transport("T1", 300, 100, LocalDateTime.now());
+        dockingBay.assignBay(transport);
+        transport.setState(TransportState.SERVICING);
+        transport.setState(TransportState.READY);
+        transportRepository.addTransport(transport);
+        EventLog eventLog = new EventLog();
+        DepartureScheduler departureScheduler = new DepartureScheduler(transportRepository, eventLog);
+        int numberOfThreads = 2;
+        ExecutorService executor = Executors.newFixedThreadPool(numberOfThreads);
+        CountDownLatch countDownLatch = new CountDownLatch(1);
+        CountDownLatch countDownLatch2 = new CountDownLatch(1);
+        List<Future<Object>> futures = new ArrayList<>();
+        List<Future<Object>> futures2 = new ArrayList<>();
+
+        futures.add(executor.submit(() -> {
+            countDownLatch.await();
+            countDownLatch2.countDown();
+            try {
+                departureScheduler.start();
+            } catch (Exception e) {
+                System.out.println("THREAD 1: " + e.getMessage());
+            }
+
+            return null;
+        }));
+
+        futures2.add(executor.submit(() -> {
+            countDownLatch2.await();
+            Thread.sleep(100);
+            transport.setScheduledDeparture(LocalDateTime.now().plusHours(1));
+            return null;
+        }));
+        countDownLatch.countDown();
+
+
+        for (Future<Object> future : futures) {
+            future.get(3, TimeUnit.SECONDS);
+        }
+        for (Future<Object> future : futures2) {
+            future.get(3, TimeUnit.SECONDS);
+        }
+
+
+        assertSame(TransportState.DEPARTED, transport.getState());
+        assertNull(dockingBay.getTransport());
+        assertNull(transport.getDockingBay());
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+        assertTrue(eventLog.getEvents().stream().anyMatch(e ->
+                e.contains("TRANSPORT_DEPARTURE") && e.contains("T1") && e.contains("B1") && e.contains(LocalDateTime.now().format(formatter))));
+
+        executor.shutdown();
+    }
+
+
 }
 

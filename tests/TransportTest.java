@@ -1,5 +1,5 @@
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 import org.strathclyde.model.Transport;
 import org.strathclyde.model.TransportRepository;
 import org.strathclyde.model.TransportState;
@@ -17,57 +17,6 @@ public class TransportTest {
     TransportRepository transportRepository = new TransportRepository();
     private final LocalDateTime departure =
             LocalDateTime.parse("2026-11-28T10:00");
-
-    //Test ID
-//    @RepeatedTest(100)
-//    void whenSetStateIsCalled_thenStateIsSetCorrectly() throws ExecutionException, InterruptedException, TimeoutException {       //come back to this test if there is time
-//        Transport transport = transportRepository.createTransport(300, LocalDateTime.now());
-//        int numberOfThreads = 100;
-//        ExecutorService executor = Executors.newFixedThreadPool(numberOfThreads);
-//        CountDownLatch countDownLatch = new CountDownLatch(1);
-//        List<Future<Transport>> correctStateChangeFutures = new ArrayList<>();
-//        boolean wasInterrupted = false;
-//
-//        for (int i = 0; i < numberOfThreads; i++) {
-//            try {
-//
-//                correctStateChangeFutures.add(executor.submit(() ->
-//                {
-//
-//
-//                    countDownLatch.await();
-//                    transport.setState(TransportState.DOCKED);
-//                    return null;
-//
-//
-//                }));
-//            }   catch (Exception e) {
-//                wasInterrupted = true;
-//            }
-//        }
-//
-//        List<Future<Transport>> incorrectStateChangeFutures = new ArrayList<>();
-//        for (int i = 0; i < numberOfThreads; i++) {
-//            incorrectStateChangeFutures.add(executor.submit(() ->
-//            {
-//                countDownLatch.await();
-//                transport.setState(TransportState.SERVICING);
-//                return null;
-//            }));
-//        }
-//        countDownLatch.countDown();
-//
-//        for (Future<Transport> future : correctStateChangeFutures) {
-//            future.get(3, TimeUnit.SECONDS);
-//        }
-//        for (Future<Transport> future : incorrectStateChangeFutures) {
-
-    /// /            assertThrows(ExecutionException.class, () -> future.get(3, TimeUnit.SECONDS));
-//            assertTrue(wasInterrupted);
-//        }
-//        executor.shutdown();
-//        assertEquals(TransportState.SERVICING, transport.getState());
-//    }
 
 
     //Test ID 5
@@ -177,7 +126,6 @@ public class TransportTest {
     }
 
 
-    //Test ID 7
     @Test
     public void whenThreadCallSetDockingBay_thenDockingBayIsSet() throws InterruptedException {
         Transport transport = transportRepository.createTransport(300, LocalDateTime.now());
@@ -199,8 +147,6 @@ public class TransportTest {
         executor.shutdown();
     }
 
-
-    //NOTE - im skipping testing the basic synchronized setters and getters. I will come back to these if there is time but for now I will be testing the more complicated threading logic
 
     //Test ID 8
     @RepeatedTest(80)

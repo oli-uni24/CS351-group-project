@@ -1,14 +1,21 @@
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.strathclyde.common.ServerResponse;
+import org.strathclyde.controller.PortController;
+import org.strathclyde.model.TransportRepository;
 import org.strathclyde.service.EventLog;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class EventLogTest {
 
-    // Test ID 7
     @Test
     void testRecordEvent() {
         EventLog eventLog = new EventLog();
@@ -29,7 +36,6 @@ public class EventLogTest {
         assertTrue(events.get(0).contains("Transport departed successfully"));
     }
 
-    // Test ID 8
     @Test
     void testMultipleEventsAreRecorded() {
         EventLog eventLog = new EventLog();
@@ -40,7 +46,6 @@ public class EventLogTest {
         assertEquals(2, eventLog.getEvents().size());
     }
 
-    // Test ID 9
     @Test
     void testListenerReceivesEvent() {
         EventLog eventLog = new EventLog();
@@ -54,7 +59,6 @@ public class EventLogTest {
         assertTrue(receivedEvent.get().contains("ARRIVAL"));
     }
 
-    // Test ID 10
     @Test
     void testGetEventsReturnsUnmodifiableList() {
         EventLog eventLog = new EventLog();
@@ -69,11 +73,52 @@ public class EventLogTest {
         );
     }
 
-    // Test ID 11
     @Test
     void testEmptyEventLog() {
         EventLog eventLog = new EventLog();
 
         assertTrue(eventLog.getEvents().isEmpty());
     }
+
+
+    //Test ID 23
+    @RepeatedTest(50)
+    void whenManyEventsAreRecordedAtTheSameTime_everyEventShouldBeRecordedToTheEventLog() throws ExecutionException, InterruptedException, TimeoutException {
+
+        EventLog eventLog = new EventLog();
+        PortController portController = new PortController(eventLog, new TransportRepository());
+        int numberOfThreads = 100;
+        ExecutorService executor = Executors.newFixedThreadPool(numberOfThreads);
+        CountDownLatch countDownLatch = new CountDownLatch(1);
+        List<Future<Object>> futures = new ArrayList<>();
+
+        for (int i = 0; i < numberOfThreads; i++) {
+
+            futures.add(executor.submit(() -> {
+                countDownLatch.await();
+                eventLog.recordEvent("ARRIVAL", "T1", "B1", "Test_event");
+                ServerResponse responseWithAllEventMessages = portController.viewEventLog();
+                String eventMessages = responseWithAllEventMessages.getMessage();
+                assertTrue(eventMessages.lines().filter(events -> !events.isBlank()).filter(events -> !events.contains("--- EVENT LOG ---")).allMatch(eventMessage -> eventMessage.contains("Test_event")));
+                return null;
+            }));
+        }
+
+        countDownLatch.countDown();
+
+        for (Future<Object> future : futures) {
+            future.get(3, TimeUnit.SECONDS);
+        }
+
+        assertEquals(100, eventLog.getEvents().size());
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+        for (int i = 0; i < numberOfThreads; i++) {
+            assertTrue(eventLog.getEvents().stream().anyMatch(e ->
+                    e.contains("Test_event") && e.contains("T1") && e.contains("B1") && e.contains(LocalDateTime.now().format(formatter))));
+        }
+
+        executor.shutdown();
+    }
+
+
 }
